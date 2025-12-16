@@ -1,0 +1,8 @@
+transformers
+spacy
+pandas
+numpy
+ffmpeg-python
+librosa
+scipy
+notebook
