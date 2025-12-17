@@ -1,46 +1,65 @@
-import spacy
+import nltk
 import pandas as pd
+from tqdm import tqdm  # Import the progress bar library
 
-nlp = spacy.load("en_core_web_sm")
+# Initialize NLTK resources (Clean Setup)
+try:
+    nltk.data.find('chunkers/maxent_ne_chunker')
+except LookupError:
+    # Just in case setup_nlp.py wasn't run
+    pass 
 
 def extract_entities(text):
     """
-    Extracts PERSON (Players) and ORG (Teams) using NER.
-    [cite: 29, 30]
+    Extracts proper nouns (Players/Teams) with a progress bar.
     """
-    doc = nlp(text)
+    # 1. Split text into sentences first so we can track progress
+    sentences = nltk.sent_tokenize(text)
     entities = []
     
-    for ent in doc.ents:
-        if ent.label_ in ["PERSON", "ORG"]:
-            entities.append({"text": ent.text, "label": ent.label_})
+    print("\nExtracting Entities (Players, Teams)...")
+    
+    # 2. Loop with tqdm to show the progress bar
+    # colour='green' makes it visually distinct
+    for sent in tqdm(sentences, unit="sent", colour="green", ncols=80):
+        
+        tokens = nltk.word_tokenize(sent)
+        tags = nltk.pos_tag(tokens)
+        chunks = nltk.ne_chunk(tags)
+        
+        for chunk in chunks:
+            if hasattr(chunk, 'label'):
+                # Join multi-word entities (e.g., "Kevin De Bruyne")
+                entity_name = " ".join(c[0] for c in chunk)
+                entities.append({"text": entity_name, "label": chunk.label()})
             
     return pd.DataFrame(entities).drop_duplicates()
 
 def detect_events(text):
     """
-    Rule-based detection for Goals, Fouls, Cards, etc.
-    [cite: 32, 33, 34, 35]
+    Detects match events with a progress bar.
     """
     events = []
-    doc = nlp(text.lower())
+    sentences = nltk.sent_tokenize(text)
     
-    # Simple keyword dictionary based on project description
     keywords = {
-        "Goal": ["score", "goal", "net", "finishes"],
+        "Goal": ["score", "goal", "net"],
         "Foul": ["foul", "tackle", "trip"],
-        "Card": ["yellow card", "red card", "booking", "sent off"],
-        "Offside": ["offside", "flag is up"],
-        "Substitution": ["substitution", "coming off", "replacement"]
+        "Card": ["yellow card", "red card", "booking"],
+        "Substitution": ["substitution", "replacement", "coming off"]
     }
     
-    for sent in doc.sents:
+    print("\nDetecting Match Events...")
+    
+    # 2. Loop with tqdm (colour='blue' to distinguish from the step above)
+    for sent in tqdm(sentences, unit="sent", colour="blue", ncols=80):
+        sent_lower = sent.lower()
         for event_type, words in keywords.items():
-            if any(w in sent.text for w in words):
+            if any(w in sent_lower for w in words):
                 events.append({
                     "event_type": event_type,
-                    "description": sent.text
+                    "description": sent
                 })
-                break # Avoid double counting same sentence
+                break
                 
     return pd.DataFrame(events)

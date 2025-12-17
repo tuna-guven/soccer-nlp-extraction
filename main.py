@@ -1,57 +1,51 @@
 import os
+import sys
+
+# Ensure we can import from src
+sys.path.append(os.getcwd())
+
 from src.audio_utils import extract_audio
 from src.asr_engine import ASREngine
 from src.preprocessing import clean_text, get_sentences
 from src.entity_extraction import extract_entities, detect_events
-from src.sentiment import SentimentAnalyzer
-from src.summarizer import MatchSummarizer
 
-# Configuration
-VIDEO_PATH = "data/raw_videos/match_clip.mp4" # Put your video here
-AUDIO_PATH = "data/extracted_audio/match_audio.wav"
+# Paths
+VIDEO_PATH = "data/raw_videos/2018_FIFA_World_Cup.webm"
+AUDIO_PATH = "data/extracted_audio/2018_FIFA_World_Cup.wav"
 
 def main():
-    print("=== NLP Sports Pipeline Started ===")
+    print("=== Simple NLP Football Pipeline (No Denoising) ===")
     
-    # Step 1: Video to Audio 
+    # 1. Audio Extraction
     if not os.path.exists(AUDIO_PATH):
+        print("Extracting audio...")
         extract_audio(VIDEO_PATH, AUDIO_PATH)
     
-    # Step 2: ASR (Speech to Text) [cite: 19]
+    # 2. Transcription (Directly from raw audio)
     asr = ASREngine()
-    transcript_result = asr.transcribe(AUDIO_PATH)
-    full_text = transcript_result['text']
-    print(f"\n[Raw Text Sample]: {full_text[:200]}...\n")
+    result = asr.transcribe(AUDIO_PATH)
+    text = result['text']
+    print(f"\nTRANSCRIPT:\n{text[:200]}...\n")
     
-    # Step 3: Preprocessing [cite: 22]
-    sentences = get_sentences(full_text)
+    # 3. Preprocessing
+    print("Cleaning text...")
+    cleaned = clean_text(text)
     
-    # Step 4: Insight Extraction [cite: 28]
-    print("--- Extracting Insights ---")
+    # 4. Extraction
+    print("Extracting insights...")
+    events = detect_events(text)
+    entities = extract_entities(text)
     
-    # 4a. NER (Players/Teams) [cite: 29]
-    entities_df = extract_entities(full_text)
-    print(f"Entities Found:\n{entities_df.head()}\n")
-    
-    # 4b. Event Detection [cite: 31]
-    events_df = detect_events(full_text)
-    print(f"Events Detected:\n{events_df.head()}\n")
-    
-    # 4c. Sentiment Analysis [cite: 39]
-    sentiment_tool = SentimentAnalyzer()
-    # Analyze the sentiment of the first valid event found
-    if not events_df.empty:
-        example_event = events_df.iloc[0]['description']
-        score = sentiment_tool.analyze(example_event)
-        print(f"Sentiment of first event: {score}")
+    print(f"\nFound {len(events)} events and {len(entities)} entities.")
+    if not events.empty:
+        print("\nTop Events:")
+        print(events.head())
+        
+    if not entities.empty:
+        print("\nTop Entities:")
+        print(entities.head())
 
-    # Step 5: Summarization [cite: 42]
-    print("\n--- Generating Match Summary ---")
-    summarizer = MatchSummarizer()
-    summary = summarizer.summarize(full_text)
-    print(f"SUMMARY: {summary}")
-    
-    print("\n=== Pipeline Complete ===")
+    print("\nDone.")
 
 if __name__ == "__main__":
     main()

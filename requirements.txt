@@ -1,8 +1,8 @@
+torch
 transformers
-spacy
+nltk
 pandas
 numpy
 ffmpeg-python
-librosa
 scipy
-notebook
+tqdm
