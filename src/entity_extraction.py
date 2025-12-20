@@ -1,44 +1,57 @@
 import nltk
 import pandas as pd
-from tqdm import tqdm  # Import the progress bar library
+from nltk.sentiment import SentimentIntensityAnalyzer
+from tqdm import tqdm
 
-# Initialize NLTK resources (Clean Setup)
+# Initialize VADER (Download the lexicon first if needed)
 try:
-    nltk.data.find('chunkers/maxent_ne_chunker')
+    nltk.data.find('sentiment/vader_lexicon.zip')
 except LookupError:
-    # Just in case setup_nlp.py wasn't run
-    pass 
+    nltk.download('vader_lexicon', quiet=True)
+
+sia = SentimentIntensityAnalyzer()
+
+def analyze_sentiment(text):
+    """
+    Returns a sentiment score: Positive, Negative, or Neutral.
+    """
+    # Get the polarity scores (compound is the overall score)
+    scores = sia.polarity_scores(text)
+    compound = scores['compound']
+    
+    if compound >= 0.05:
+        return "Positive", compound
+    elif compound <= -0.05:
+        return "Negative", compound
+    else:
+        return "Neutral", compound
 
 def extract_entities(text):
-    """
-    Extracts proper nouns (Players/Teams) with a progress bar.
-    """
-    # 1. Split text into sentences first so we can track progress
     sentences = nltk.sent_tokenize(text)
     entities = []
     
-    print("\nExtracting Entities (Players, Teams)...")
-    
-    # 2. Loop with tqdm to show the progress bar
-    # colour='green' makes it visually distinct
+    print("\nExtracting Entities...")
     for sent in tqdm(sentences, unit="sent", colour="green", ncols=80):
-        
         tokens = nltk.word_tokenize(sent)
         tags = nltk.pos_tag(tokens)
         chunks = nltk.ne_chunk(tags)
         
+        # Calculate sentiment for the sentence where the entity appears
+        sentiment, score = analyze_sentiment(sent)
+        
         for chunk in chunks:
             if hasattr(chunk, 'label'):
-                # Join multi-word entities (e.g., "Kevin De Bruyne")
                 entity_name = " ".join(c[0] for c in chunk)
-                entities.append({"text": entity_name, "label": chunk.label()})
+                entities.append({
+                    "text": entity_name, 
+                    "label": chunk.label(),
+                    "sentiment": sentiment, # <--- Added this
+                    "sentiment_score": score
+                })
             
     return pd.DataFrame(entities).drop_duplicates()
 
 def detect_events(text):
-    """
-    Detects match events with a progress bar.
-    """
     events = []
     sentences = nltk.sent_tokenize(text)
     
@@ -50,15 +63,19 @@ def detect_events(text):
     }
     
     print("\nDetecting Match Events...")
-    
-    # 2. Loop with tqdm (colour='blue' to distinguish from the step above)
     for sent in tqdm(sentences, unit="sent", colour="blue", ncols=80):
         sent_lower = sent.lower()
+        
+        # Calculate sentiment for the event
+        sentiment, score = analyze_sentiment(sent)
+        
         for event_type, words in keywords.items():
             if any(w in sent_lower for w in words):
                 events.append({
                     "event_type": event_type,
-                    "description": sent
+                    "description": sent,
+                    "sentiment": sentiment, # <--- Added this
+                    "intensity": abs(score) # Use absolute score as "Intensity"
                 })
                 break
                 

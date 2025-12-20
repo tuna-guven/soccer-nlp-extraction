@@ -3,13 +3,13 @@ from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 import re
 
-# Ensure NLTK resources are available
+""" # Ensure NLTK resources are available
 try:
     nltk.data.find('tokenizers/punkt')
 except LookupError:
     nltk.download('punkt')
     nltk.download('stopwords')
-    nltk.download('wordnet')
+    nltk.download('wordnet') """
 
 lemmatizer = WordNetLemmatizer()
 stop_words = set(stopwords.words('english'))

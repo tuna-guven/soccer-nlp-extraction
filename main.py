@@ -14,7 +14,7 @@ VIDEO_PATH = "data/raw_videos/2018_FIFA_World_Cup.webm"
 AUDIO_PATH = "data/extracted_audio/2018_FIFA_World_Cup.wav"
 
 def main():
-    print("=== Simple NLP Football Pipeline (No Denoising) ===")
+    print("=== Simple NLP Football Pipeline ===")
     
     # 1. Audio Extraction
     if not os.path.exists(AUDIO_PATH):
