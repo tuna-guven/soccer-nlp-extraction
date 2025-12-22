@@ -1,82 +1,52 @@
 import nltk
 import pandas as pd
 from nltk.sentiment import SentimentIntensityAnalyzer
-from tqdm import tqdm
 
-# Initialize VADER (Download the lexicon first if needed)
-try:
-    nltk.data.find('sentiment/vader_lexicon.zip')
-except LookupError:
-    nltk.download('vader_lexicon', quiet=True)
+# Ensure VADER lexicon is present
+try: nltk.data.find('sentiment/vader_lexicon.zip')
+except LookupError: nltk.download('vader_lexicon', quiet=True)
 
 sia = SentimentIntensityAnalyzer()
 
-def analyze_sentiment(text):
-    """
-    Returns a sentiment score: Positive, Negative, or Neutral.
-    """
-    # Get the polarity scores (compound is the overall score)
-    scores = sia.polarity_scores(text)
-    compound = scores['compound']
-    
-    if compound >= 0.05:
-        return "Positive", compound
-    elif compound <= -0.05:
-        return "Negative", compound
-    else:
-        return "Neutral", compound
+def get_sentiment(text):
+    score = sia.polarity_scores(text)['compound']
+    sentiment = "Positive" if score >= 0.05 else "Negative" if score <= -0.05 else "Neutral"
+    return sentiment, score
 
 def extract_entities(text):
-    sentences = nltk.sent_tokenize(text)
     entities = []
+    print("Extracting Entities...")
     
-    print("\nExtracting Entities...")
-    for sent in tqdm(sentences, unit="sent", colour="green", ncols=80):
-        tokens = nltk.word_tokenize(sent)
-        tags = nltk.pos_tag(tokens)
-        chunks = nltk.ne_chunk(tags)
-        
-        # Calculate sentiment for the sentence where the entity appears
-        sentiment, score = analyze_sentiment(sent)
-        
-        for chunk in chunks:
+    for sent in nltk.sent_tokenize(text):
+        for chunk in nltk.ne_chunk(nltk.pos_tag(nltk.word_tokenize(sent))):
             if hasattr(chunk, 'label'):
-                entity_name = " ".join(c[0] for c in chunk)
                 entities.append({
-                    "text": entity_name, 
-                    "label": chunk.label(),
-                    "sentiment": sentiment, # <--- Added this
-                    "sentiment_score": score
+                    "text": " ".join(c[0] for c in chunk),
+                    "label": chunk.label()
                 })
-            
     return pd.DataFrame(entities).drop_duplicates()
 
 def detect_events(text):
     events = []
-    sentences = nltk.sent_tokenize(text)
-    
     keywords = {
-        "Goal": ["score", "goal", "net"],
-        "Foul": ["foul", "tackle", "trip"],
-        "Card": ["yellow card", "red card", "booking"],
-        "Substitution": ["substitution", "replacement", "coming off"]
+        "Goal": ["score", "goal", "net", "finish", "scores"],
+        "Foul": ["foul", "tackle", "trip", "push", "free kick"],
+        "Card": ["yellow card", "red card", "booking", "sent off"],
+        "Offside": ["offside", "flag is up", "linesman"],
+        "Substitution": ["substitution", "sub", "coming off"],
+        "Injury": ["injury", "hurt", "stretcher", "medical"]
     }
     
-    print("\nDetecting Match Events...")
-    for sent in tqdm(sentences, unit="sent", colour="blue", ncols=80):
-        sent_lower = sent.lower()
-        
-        # Calculate sentiment for the event
-        sentiment, score = analyze_sentiment(sent)
-        
-        for event_type, words in keywords.items():
-            if any(w in sent_lower for w in words):
+    print("Detecting Events...")
+    for sent in nltk.sent_tokenize(text):
+        sentiment, score = get_sentiment(sent)
+        for event, words in keywords.items():
+            if any(w in sent.lower() for w in words):
                 events.append({
-                    "event_type": event_type,
+                    "event": event,
                     "description": sent,
-                    "sentiment": sentiment, # <--- Added this
-                    "intensity": abs(score) # Use absolute score as "Intensity"
+                    "sentiment": sentiment,
+                    "intensity": abs(score)
                 })
                 break
-                
     return pd.DataFrame(events)

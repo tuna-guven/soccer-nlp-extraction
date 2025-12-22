@@ -1,13 +1,13 @@
 import os
 import sys
 
-# Ensure we can import from src
 sys.path.append(os.getcwd())
 
 from src.audio_utils import extract_audio
 from src.asr_engine import ASREngine
 from src.preprocessing import clean_text, get_sentences
 from src.entity_extraction import extract_entities, detect_events
+from src.summarization import Summarizer
 
 # Paths
 VIDEO_PATH = "data/raw_videos/2018_FIFA_World_Cup.webm"
@@ -25,7 +25,7 @@ def main():
     asr = ASREngine()
     result = asr.transcribe(AUDIO_PATH)
     text = result['text']
-    print(f"\nTRANSCRIPT:\n{text[:200]}...\n")
+    print(f"\nTRANSCRIPT:\n{text[:500]}...\n")
     
     # 3. Preprocessing
     print("Cleaning text...")
@@ -45,7 +45,12 @@ def main():
         print("\nTop Entities:")
         print(entities.head())
 
-    print("\nDone.")
+    # 5. Summarization
+    summarizer = Summarizer()
+    summary = summarizer.summarize(text)
+    
+    print("\n=== MATCH HIGHLIGHT SUMMARY ===")
+    print(summary)
 
 if __name__ == "__main__":
     main()
